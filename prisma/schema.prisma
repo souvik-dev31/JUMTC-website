@@ -1,0 +1,596 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  output = "../src/generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+//////////////////////////////////
+// ENUMS
+//////////////////////////////////
+
+enum Role {
+  MEMBER
+  ADMIN
+}
+
+enum Designation {
+  CHAIRPERSON
+  SECRETARY
+  TREASURER
+  COORDINATOR
+  LEAD
+  MEMBER
+  ALUMNI
+}
+
+enum EventStatus {
+  PAST
+  ONGOING
+  UPCOMING
+}
+
+enum EventType {
+  INDIVIDUAL
+  TEAM
+}
+
+enum PaymentMode {
+  PG
+  QR
+}
+
+enum SocialPlatform {
+  INSTAGRAM
+  LINKEDIN
+  YOUTUBE
+  TWITTER
+  FACEBOOK
+}
+
+
+//////////////////////////////////
+// CORE MODELS
+//////////////////////////////////
+
+model Member {
+  id            String   @id @default(uuid())
+  userId        String   @unique          // Supabase Auth user id
+  memberId      String   @unique
+  name          String
+  email         String   @unique
+  phone         String
+  github        String?
+  linkedin      String?
+  image         String?
+  clubImage     String?  // club/team photo
+  avatar        String?  // personal avatar/headshot
+  batch         String
+  role          Role     @default(MEMBER)
+  designation   Designation
+  createdAt     DateTime @default(now())
+
+  teamId        String
+  team          Team     @relation(fields: [teamId], references: [id])
+
+  blogs         Blog[]
+  events        Event[]  @relation("EventAttendees")
+  projects      Project[] @relation("ProjectContributors")
+
+  tags          Tag[]    @relation("MemberTags")
+}
+
+model Team {
+  id       String   @id @default(uuid())
+  name     String   @unique // Hardware / Software / Electronics
+  members  Member[]
+}
+
+//////////////////////////////////
+// BLOGS
+//////////////////////////////////
+
+model Blog {
+  id          String   @id @default(uuid())
+  title       String
+  slug        String   @unique
+  excerpt     String
+  content     String
+  readTime    Int
+  category    String
+  published   Boolean  @default(false)
+  image       String?  // cover image URL (used as hero & card thumbnail)
+  date        String?  // human-readable publish date, e.g. "15 Jan 2026"
+  createdAt   DateTime @default(now())
+
+  authorId    String
+  author      Member   @relation(fields: [authorId], references: [id])
+
+  tags        Tag[]    @relation("BlogTags")
+  images      Image[]
+}
+
+//////////////////////////////////
+// EVENTS
+//////////////////////////////////
+
+model Event {
+  id          String      @id @default(uuid())
+  title       String
+  slug        String      @unique
+  description String
+  content     String?     @db.Text   // full writeup (HTML)
+  date        DateTime
+  location    String
+  link        String?
+  note        String?
+  status      EventStatus
+  coverImage  String?     // cover/banner image (used on detail page & cards)
+  posterImage String?     // profile/poster image (used in upcoming events tab)
+
+  // Registration pipeline
+  hasRegistration     Boolean     @default(false)
+  endDate             DateTime?
+  logo                String?     // shown on event page & boarding pass
+  eventType           EventType   @default(INDIVIDUAL)
+  minTeamSize         Int         @default(1)
+  maxTeamSize         Int         @default(2)
+  registrationOpen    Boolean     @default(false)
+  paymentEnabled      Boolean     @default(false)
+  paymentOpen         Boolean     @default(false)
+  paymentMode         PaymentMode @default(PG)
+  paymentAmount       Int?        // in rupees, null = free
+  qrImageUrl          String?
+  foodEnabled         Boolean     @default(false)
+  leaderboardEnabled  Boolean     @default(false)
+  boardingPassEnabled Boolean     @default(false)
+  idCardEnabled       Boolean     @default(false)
+  certificateEnabled  Boolean     @default(false)
+
+  attendees        Member[]          @relation("EventAttendees")
+  images           Image[]
+  interests        EventInterest[]
+  participants     EventParticipant[]
+  teams            EventTeam[]
+  goals            EventGoal[]
+  scanActions      EventScanAction[]
+  scans            EventScan[]
+  bonuses          EventBonus[]
+}
+
+model EventInterest {
+  id        String   @id @default(uuid())
+  email     String
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([email, eventId])
+}
+
+//////////////////////////////////
+// PROJECTS
+//////////////////////////////////
+
+model Project {
+  id            String   @id @default(uuid())
+  title         String
+  slug          String   @unique
+  subtitle      String?
+  description   String
+  content       String?  @db.Text   // full writeup (Markdown)
+  status        String
+  date          DateTime?            // month & year of the project
+  githubLink    String?
+  createdAt     DateTime @default(now())
+
+  contributors  Member[] @relation("ProjectContributors")
+  tags          Tag[]    @relation("ProjectTags")
+  images        Image[]
+}
+
+//////////////////////////////////
+// NEWS
+//////////////////////////////////
+
+model News {
+  id          String   @id @default(uuid())
+  title       String
+  description String
+  image       String?
+  instaLink   String?
+  youtubeLink String?
+  linkedinLink String?
+  createdAt   DateTime @default(now())
+}
+
+model SocialPost {
+  id          String         @id @default(cuid())
+  platform    SocialPlatform
+  username    String
+  postUrl     String         @unique // Direct link to the post
+  imageUrl    String?        // Optional: Image/thumbnail URL
+  caption     String         @db.Text
+  likes       String         // Store as string (e.g., "245", "1.2K")
+  comments    String         // Store as string (e.g., "32", "94")
+  published   Boolean        @default(true) // Show/hide on website
+  featured    Boolean        @default(false) // Highlight important posts
+  order       Int            @default(0) // Manual ordering
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([platform])
+  @@index([published])
+  @@index([order])
+  @@map("social_posts")
+}
+
+
+//////////////////////////////////
+// TAGS & IMAGES (REUSABLE)
+//////////////////////////////////
+
+model Tag {
+  id        String   @id @default(uuid())
+  name      String   @unique
+
+  members   Member[] @relation("MemberTags")
+  blogs     Blog[]   @relation("BlogTags")
+  projects  Project[] @relation("ProjectTags")
+}
+
+model Image {
+  id        String   @id @default(uuid())
+  url       String
+  alt       String?
+
+  blogId    String?
+  blog      Blog?    @relation(fields: [blogId], references: [id])
+
+  eventId   String?
+  event     Event?   @relation(fields: [eventId], references: [id])
+
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id])
+}
+
+//////////////////////////////////
+// STATERA EVENT MANAGEMENT
+//////////////////////////////////
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+model StateraParticipant {
+  id              String    @id @default(uuid())
+  name            String
+  email           String    @unique
+  phone           String
+  password        String    @default("")
+  clerkId         String?   @unique
+  institution     String
+  institutionName String?
+  year            String
+  department      String
+  foodPreference  String?   // "VEG" or "NON_VEG", null until user selects
+  qrToken         String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  teamId          String?
+
+  team            StateraTeam?    @relation(fields: [teamId], references: [id])
+  payment         StateraPayment?
+  scans           StateraScans[]
+
+  @@map("statera_participants")
+}
+
+model StateraTeam {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  inviteCode  String   @unique
+  leaderId    String?
+  createdAt   DateTime @default(now())
+
+  members          StateraParticipant[]
+  goalCompletions  StateraGoalCompletion[]
+  bonuses          StateraBonus[]
+
+  @@map("statera_teams")
+}
+
+model StateraPayment {
+  id                 String        @id @default(uuid())
+  amount             Int
+  currency           String        @default("INR")
+  status             PaymentStatus @default(PENDING)
+  gatewayOrderId     String?
+  gatewayPaymentId   String?
+  gatewaySignature   String?
+  paidAt             DateTime?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  participantId      String        @unique
+
+  // QR / offline payment fields
+  qrTransactionId    String?
+  approvedAt         DateTime?
+
+  // Settlement fields
+  settlementStatus   String?
+  settlementId       String?
+  settlementAmount   Int?
+  settlementUtr      String?
+  settledAt          DateTime?
+
+  participant        StateraParticipant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  @@map("statera_payments")
+}
+
+model StateraScans {
+  id            String    @id @default(uuid())
+  action        String
+  scannedBy     String?
+  scannedAt     DateTime?
+  participantId String
+
+  participant   StateraParticipant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  @@map("statera_scans")
+}
+
+/// Global settings for the Statera event (singleton row, id = "statera")
+model StateraSetting {
+  id                   String   @id @default("statera")
+  /// "PG" = payment gateway active, "QR" = offline QR mode active
+  paymentMode          String   @default("PG")
+  /// Public URL of the UPI QR code image shown to users in QR mode
+  qrImageUrl           String?
+  /// When false, registrations are closed — Register Now button becomes disabled
+  registrationOpen     Boolean  @default(true)
+  /// When false, payments are closed — already-registered users cannot pay
+  paymentOpen          Boolean  @default(true)
+  updatedAt            DateTime @updatedAt
+
+  @@map("statera_settings")
+}
+
+//////////////////////////////////
+// STATERA LEADERBOARD & GOALS
+//////////////////////////////////
+
+enum GoalScoringType {
+  FIXED        // Every team that completes gets the same fixed points
+  POSITIONAL   // 1st team gets max, 2nd gets less, etc (degrades)
+}
+
+enum GoalCategory {
+  ADMIN
+  HARDWARE
+  ELECTRONICS
+  SOFTWARE
+  INTEGRATION
+  BONUS
+}
+
+model StateraGoal {
+  id              String          @id @default(uuid())
+  code            String          @unique   // e.g. "MG-1", "MG-2", etc.
+  title           String                     // e.g. "Team Registration + Kit Check"
+  description     String          @db.Text   // detailed description
+  category        GoalCategory
+  scoringType     GoalScoringType
+  maxPoints       Int                        // max points for 1st / fixed
+  /// For POSITIONAL: comma-separated descending points e.g. "25,18,12,8"
+  /// The Nth team gets the Nth value; teams beyond the list get the last value
+  positionalPoints String?
+  sortOrder       Int             @default(0) // display order
+  isActive        Boolean         @default(true)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  completions     StateraGoalCompletion[]
+
+  @@map("statera_goals")
+}
+
+model StateraGoalCompletion {
+  id          String   @id @default(uuid())
+  goalId      String
+  teamId      String
+  points      Int      // actual points awarded (auto-calculated or overridden)
+  position    Int?     // completion position (1st, 2nd, 3rd...) — null for FIXED
+  approvedBy  String?  // admin who approved
+  note        String?  // optional admin note
+  createdAt   DateTime @default(now())
+
+  goal        StateraGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  team        StateraTeam @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@unique([goalId, teamId]) // a team can complete a goal only once
+  @@map("statera_goal_completions")
+}
+
+model StateraBonus {
+  id          String   @id @default(uuid())
+  teamId      String
+  title       String          // e.g. "Perfect Build", "Team Help"
+  description String?
+  points      Int
+  awardedBy   String?  // admin who awarded
+  createdAt   DateTime @default(now())
+
+  team        StateraTeam @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@map("statera_bonuses")
+}
+
+//////////////////////////////////
+// GENERIC EVENT PIPELINE
+//////////////////////////////////
+
+model EventParticipant {
+  id              String    @id @default(uuid())
+  eventId         String
+  event           Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  clerkId         String
+  name            String
+  email           String
+  phone           String
+  institution     String
+  institutionName String?
+  year            String
+  department      String
+  foodPreference  String?   // "VEG" or "NON_VEG"
+  qrToken         String    @unique
+  teamId          String?
+  team            EventTeam? @relation(fields: [teamId], references: [id])
+  isTeamLeader    Boolean   @default(false)
+  payment         EventPayment?
+  scans           EventScan[]
+  goalCompletions EventGoalCompletion[]
+  bonuses         EventBonus[]
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([eventId, clerkId])
+  @@map("event_participants")
+}
+
+model EventPayment {
+  id               String        @id @default(uuid())
+  participantId    String        @unique
+  participant      EventParticipant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  eventId          String
+  amount           Int
+  currency         String        @default("INR")
+  status           PaymentStatus @default(PENDING)
+  paymentMode      PaymentMode   @default(PG)
+  gatewayOrderId   String?
+  gatewayPaymentId String?
+  gatewaySignature String?
+  qrTransactionId  String?
+  paidAt           DateTime?
+  approvedAt       DateTime?
+  settlementStatus String?
+  settlementId     String?
+  settlementAmount Int?
+  settlementUtr    String?
+  settledAt        DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  @@map("event_payments")
+}
+
+model EventTeam {
+  id          String   @id @default(uuid())
+  eventId     String
+  event       Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  name        String
+  inviteCode  String   @unique
+  leaderId    String
+  members     EventParticipant[]
+  goalCompletions EventGoalCompletion[]
+  bonuses     EventBonus[]
+  createdAt   DateTime @default(now())
+
+  @@unique([eventId, name])
+  @@map("event_teams")
+}
+
+model EventScanAction {
+  id        String @id @default(uuid())
+  eventId   String
+  event     Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  code      String
+  label     String
+  sortOrder Int    @default(0)
+  scans     EventScan[]
+
+  @@unique([eventId, code])
+  @@map("event_scan_actions")
+}
+
+model EventScan {
+  id            String   @id @default(uuid())
+  eventId       String
+  event         Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  participantId String
+  participant   EventParticipant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  actionId      String
+  action        EventScanAction @relation(fields: [actionId], references: [id], onDelete: Cascade)
+  scannedBy     String?
+  scannedAt     DateTime @default(now())
+
+  @@unique([participantId, actionId])
+  @@map("event_scans")
+}
+
+model EventGoal {
+  id               String          @id @default(uuid())
+  eventId          String
+  event            Event           @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  code             String
+  title            String
+  description      String?         @db.Text
+  category         String
+  scoringType      GoalScoringType @default(FIXED)
+  maxPoints        Int
+  positionalPoints String?
+  sortOrder        Int             @default(0)
+  isActive         Boolean         @default(true)
+  completions      EventGoalCompletion[]
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  @@unique([eventId, code])
+  @@map("event_goals")
+}
+
+model EventGoalCompletion {
+  id            String   @id @default(uuid())
+  goalId        String
+  goal          EventGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  teamId        String?
+  team          EventTeam? @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  participantId String?
+  participant   EventParticipant? @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  points        Int
+  position      Int?
+  approvedBy    String?
+  note          String?
+  createdAt     DateTime @default(now())
+
+  @@map("event_goal_completions")
+}
+
+model EventBonus {
+  id            String   @id @default(uuid())
+  eventId       String
+  event         Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  teamId        String?
+  team          EventTeam? @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  participantId String?
+  participant   EventParticipant? @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  title         String
+  description   String?
+  points        Int
+  awardedBy     String?
+  awardedAt     DateTime @default(now())
+
+  @@map("event_bonuses")
+}

@@ -1,0 +1,156 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #ededed;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
+}
+
+/* Hide reCAPTCHA badge (attribution shown in form instead) */
+.grecaptcha-badge {
+  visibility: hidden !important;
+}
+
+/* Sponsor overlay animations */
+.sponsor-overlay-backdrop {
+  animation: sponsorFadeIn 0.25s ease-out;
+}
+
+.sponsor-overlay-content {
+  animation: sponsorSlideUp 0.3s ease-out;
+}
+
+.sponsor-year-group {
+  animation: sponsorFadeInUp 0.4s ease-out both;
+}
+
+/* Members nav bottom-sheet animations */
+@keyframes membersNavFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes membersNavSlideUp {
+  from { opacity: 0; transform: translateY(100%); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes sponsorFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes sponsorSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes sponsorFadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Custom scrollbar for sponsor overlay */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #333;
+  border-radius: 3px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #555;
+}
+
+@layer base {
+  .maplibregl-popup-content {
+    @apply bg-transparent! shadow-none! p-0! rounded-none!;
+  }
+  .maplibregl-popup-tip {
+    @apply hidden!;
+  }
+}
+
+/* QR Scanner scan line animation */
+@keyframes scan {
+  0%, 100% { top: 8px; }
+  50% { top: calc(100% - 10px); }
+}
+
+/* Html5Qrcode Scanner Styles */
+#qr-scanner-container {
+  position: relative;
+  background: #000;
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+
+#qr-scanner-container video {
+  border-radius: 0.75rem;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: auto !important;
+  object-fit: cover;
+}
+
+/* Style the QR scanning region */
+#qr-scanner-container #qr-shaded-region {
+  border-color: rgba(6, 182, 212, 0.6) !important;
+}
+
+/* Hide the default file input button and info icon from html5-qrcode */
+#qr-scanner-container button,
+#qr-scanner-container img[alt="Info icon"],
+#qr-scanner-container #html5-qrcode-anchor-scan-type-change {
+  display: none !important;
+}
+
+/* Style the scanning box border */
+#qr-scanner-container div[style*="border"] {
+  border-color: #06b6d4 !important;
+}
+
+/* Make sure the scanner container is responsive on mobile */
+@media (max-width: 640px) {
+  #qr-scanner-container {
+    min-height: 300px !important;
+  }
+  
+  #qr-scanner-container video {
+    min-height: 300px !important;
+  }
+}
